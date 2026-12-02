@@ -219,6 +219,7 @@ type :: particles !; private
   logical :: use_new_predictive_corrective =.False. !< Flag to use Bob's predictive corrective particle scheme- Added by Alon
   integer(kind=8) :: debug_particle_with_id = -1 !< If positive, monitors a part with this id
   integer :: nstep=1 !< Number of timestepped (used for staggering particle motion in x and y
+  integer :: num !< Drifter number of first drifter (counts up from one)
   type(buffer), pointer :: obuffer_n=>null() !< Buffer for outgoing parts to the north
   type(buffer), pointer :: ibuffer_n=>null() !< Buffer for incoming parts from the north
   type(buffer), pointer :: obuffer_s=>null() !< Buffer for outgoing parts to the south
@@ -264,6 +265,7 @@ subroutine particles_framework_init(parts, Grid, Time, dt)
   integer :: traj_sample_hrs=24 ! Period between sampling of position for trajectory storage
   integer :: traj_write_hrs=24 ! Period between writing sampled trajectories to disk
   integer :: verbose_hrs=24 ! Period between verbose messages
+  integer :: num=0
   real :: Lx=360. ! Length of domain in x direction, used for periodicity (use a huge number for non-periodic)
   logical :: Runge_not_Verlet=.True. ! True=Runge Kutta, False=Verlet.
   logical :: xystagger=.True. !If true then stagger timestepping, with particle first advected in the xy direction and then in the y direction
@@ -294,7 +296,8 @@ subroutine particles_framework_init(parts, Grid, Time, dt)
          restart_input_dir, old_bug_bilin,do_unit_tests, force_all_pes_traj, &
          grid_is_latlon,Lx, no_TS, TS_interp, &
          grid_is_regular, &
-         generate_days, generate_lons, generate_lats, generate_d, &
+         generate_days, num, &
+         generate_lons, generate_lats, generate_d, &
          ignore_traj, initial_traj, debug_particle_with_id, read_old_restarts
 
   ! Local variables
@@ -515,6 +518,7 @@ subroutine particles_framework_init(parts, Grid, Time, dt)
   parts%grd%grid_is_latlon=grid_is_latlon
   parts%grd%grid_is_regular=grid_is_regular
   parts%Runge_not_Verlet=Runge_not_Verlet
+  parts%num = num
   parts%ignore_missing_restart_parts=ignore_missing_restart_parts
   parts%use_new_predictive_corrective=use_new_predictive_corrective  !Alon
   parts%debug_particle_with_id=debug_particle_with_id
@@ -565,7 +569,6 @@ real, intent(in) :: dd !< Separation depth of particles on grid
 type(particles_gridded), pointer :: grd => null()
 type(particle) :: localpart
 integer :: i, j, d, ie, je, de
-integer :: num
 real :: lat_min, lat_max
 logical :: lres
 integer :: stderrunit
@@ -588,7 +591,6 @@ integer :: stderrunit
   !CSJ hard-coded this for now
   !localpart%k_space=.true.
   !localpart%k=0.5
-  num = 0
   do d = 0,de
      if (d_end<0) then
         localpart%k_space=.true.
@@ -603,10 +605,10 @@ integer :: stderrunit
          do i = 0,ie
            localpart%lon = lon_start + dlon*float(i)
            lres=find_cell(grd, localpart%lon, localpart%lat, localpart%ine, localpart%jne)
-           num=num+1
+           parts%num = parts%num + 1
            if (lres) then
              if (grd%msk(localpart%ine,localpart%jne)>-1.) then
-               localpart%drifter_num = num
+               localpart%drifter_num = parts%num
                localpart%id = generate_id(grd, localpart%ine, localpart%jne)
                lres=pos_within_cell(grd, localpart%lon, localpart%lat,localpart%ine,localpart%jne, localpart%xi, localpart%yj)
                call add_new_part_to_list(parts%list(localpart%ine,localpart%jne)%first, localpart)
