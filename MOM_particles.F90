@@ -22,7 +22,7 @@ use mpp_domains_mod, only: mpp_get_neighbor_pe, NORTH, SOUTH, EAST, WEST
 
 use diag_manager_mod, only: send_data
 
-use MOM_particles_framework, only: particles_framework_init
+use MOM_particles_framework, only: particles_framework_init, generate_if_time
 use MOM_particles_framework, only: particles_gridded, xyt, particle, particles, buffer
 use MOM_particles_framework, only: verbose, really_debug,debug,use_roundoff_fix
 use MOM_particles_framework, only: find_cell,find_cell_by_search,count_parts,is_point_in_cell,pos_within_cell
@@ -204,6 +204,7 @@ subroutine particles_run(parts, time, uo, vo, ho, tv, dt_adv, use_uh)
   call get_date(time, iyr, imon, iday, ihr, imin, isec)
   parts%current_year=iyr
   parts%current_yearday=yearday(iyr, imon, iday, ihr, imin, isec)
+  if (parts%generate_monthly) call generate_if_time(parts, time)
   ! Turn on sampling of trajectories, verbosity, budgets
   sample_traj=.false.
   if ( (parts%traj_sample_hrs>0)  .and. (.not. parts%ignore_traj) ) then
@@ -241,7 +242,7 @@ subroutine particles_run(parts, time, uo, vo, ho, tv, dt_adv, use_uh)
       grd%vo(:,:,k) = vo(:,:,k)*grd%dx(:,:)
     enddo
   endif
-    grd%hdepth(grd%isd:grd%ied,grd%jsd:grd%jed,1) = &
+  grd%hdepth(grd%isd:grd%ied,grd%jsd:grd%jed,1) = &
       ho(grd%isd:grd%ied,grd%jsd:grd%jed,1)
   do k=2,grd%ke
       grd%hdepth(grd%isd:grd%ied,grd%jsd:grd%jed,k) = grd%hdepth(grd%isd:grd%ied,grd%jsd:grd%jed,k-1)+ho(grd%isd:grd%ied,grd%jsd:grd%jed,k)
